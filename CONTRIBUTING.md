@@ -2,6 +2,11 @@
 
 Thanks for taking the time to improve `dsh-long-chat-lite`.
 
+The initial `v0.1.0` release was generated and published in a DeepSeek Harness
+(DSH) AI-assisted session, as disclosed in the README. Human review and
+contributions are welcome; do not assume AI-generated changes have been
+independently audited.
+
 ## Reporting an issue
 
 Please include:
