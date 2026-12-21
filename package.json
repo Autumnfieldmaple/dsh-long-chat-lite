@@ -1,6 +1,6 @@
 {
   "name": "dsh-long-chat-lite",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Conservative offscreen-history governor for long DeepSeek Harness conversations. Keeps visible and live rows untouched.",
   "license": "MIT",
   "author": "Autumnfieldmaple (https://github.com/Autumnfieldmaple)",
