@@ -24,18 +24,22 @@ function loadClient() {
 }
 
 const client = loadClient()
-const { normalizeConfig: clientConfig, formatHeight, typographySignature, isTopLevelRow, styleTextFor } = client._internals
+const {
+  normalizeConfig: clientConfig, formatHeight, typographySignature, isTopLevelRow, styleTextFor,
+  DYNAMIC_PSEUDO, GATE_SENTINEL,
+} = client._internals
 
 test('host config fills defaults and clamps invalid ranges', () => {
-  assert.deepEqual(normalizeConfig(undefined), { enabled: true, wakeMarginPx: 800, quietMs: 700, debug: false })
+  assert.deepEqual(normalizeConfig(undefined), { enabled: true, wakeMarginPx: 800, quietMs: 700, cssInvalidationGate: true, debug: false })
   assert.deepEqual(normalizeConfig({ enabled: false, wakeMarginPx: -1, quietMs: 999999, debug: 'yes' }),
-    { enabled: false, wakeMarginPx: 0, quietMs: 10000, debug: false })
-  assert.deepEqual(normalizeConfig({ wakeMarginPx: '700', quietMs: NaN }), { enabled: true, wakeMarginPx: 800, quietMs: 700, debug: false })
+    { enabled: false, wakeMarginPx: 0, quietMs: 10000, cssInvalidationGate: true, debug: false })
+  assert.deepEqual(normalizeConfig({ wakeMarginPx: '700', quietMs: NaN }), { enabled: true, wakeMarginPx: 800, quietMs: 700, cssInvalidationGate: true, debug: false })
+  assert.equal(normalizeConfig({ cssInvalidationGate: false }).cssInvalidationGate, false)
 })
 
 test('client and host normalize the same config', () => {
-  const raw = { enabled: true, wakeMarginPx: 1234.7, quietMs: 12.4, debug: true }
-  assert.deepEqual({ ...clientConfig(raw) }, { enabled: true, wakeMarginPx: 1235, quietMs: 12, debug: true })
+  const raw = { enabled: true, wakeMarginPx: 1234.7, quietMs: 12.4, cssInvalidationGate: false, debug: true }
+  assert.deepEqual({ ...clientConfig(raw) }, { enabled: true, wakeMarginPx: 1235, quietMs: 12, cssInvalidationGate: false, debug: true })
 })
 
 test('boot config is data-only and inserted inside body', () => {
@@ -48,7 +52,8 @@ test('boot config is data-only and inserted inside body', () => {
 })
 
 test('height fallbacks stay finite and preserve measured subpixels', () => {
-  assert.equal(formatHeight(123.4567), '123.457px')
+  assert.equal(formatHeight(123.4567), '123.4567px')
+  assert.equal(formatHeight(37.328125), '37.328125px')
   assert.equal(formatHeight(0), '96px')
   assert.equal(formatHeight(Infinity), '96px')
   assert.equal(formatHeight(undefined), '96px')
@@ -71,6 +76,17 @@ test('sleep CSS only targets marked rows and uses the measured fallback', () => 
   assert.match(css, /contain-intrinsic-block-size: auto var\(--dsh-long-chat-lite-height, 96px\);/)
   assert.doesNotMatch(css, /!important/)
   assert.doesNotMatch(css, /data-chat-flow-key/)
+  assert.match(css, /\[data-dsh-long-chat-lite-block="sleep"\]/)
+  assert.match(css, /\[data-dsh-long-chat-lite-block="sleep"\] \{\n  content-visibility: hidden;/)
+})
+
+test('CSS gate skips interactive-state selectors and uses a private sentinel', () => {
+  assert.equal(DYNAMIC_PSEUDO.test('.markdown p:has(> .katex)'), false)
+  assert.equal(DYNAMIC_PSEUDO.test('body[data-dsh] [data-settings]:has(...)'), false)
+  for (const state of [':hover', ':focus-visible', ':active', ':checked', ':disabled', ':target']) {
+    assert.equal(DYNAMIC_PSEUDO.test(`.card${state}:has(.child)`), true)
+  }
+  assert.equal(GATE_SENTINEL.includes('dsh-long-chat-lite'), true)
 })
 
 test('nested process rows are not treated as independent top-level rows', () => {
