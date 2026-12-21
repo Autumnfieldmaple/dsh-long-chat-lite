@@ -5,6 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![DSH Desktop](https://img.shields.io/badge/DSH%20Desktop-0.3.0--rc.4%20tested-blue.svg)](https://github.com/Autumnfieldmaple/dsh-long-chat-lite)
 [![Version](https://img.shields.io/badge/version-0.1.0-orange.svg)](package.json)
+[![CI](https://github.com/Autumnfieldmaple/dsh-long-chat-lite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Autumnfieldmaple/dsh-long-chat-lite/actions/workflows/ci.yml)
 
 `dsh-long-chat-lite` 是一个零运行时依赖、无需构建的 DSH 桌面端插件。长会话加载了大量历史、公式和工具卡片后，它会暂停**远离视口、已测量高度、且不属于最新两个回合**的旧消息行的浏览器样式与布局工作；可见消息、正在流式生成的回复和刚结束的回合始终按原样渲染。
 
@@ -147,6 +148,10 @@ tests/              Node 内置测试运行器的单元测试
 ```
 
 真实浏览器回归另外在隔离 DSH 沙盒中完成，覆盖：完整历史加载、休眠高度不变量、顶/中/底往返滚动、公式旧消息恢复、字号和宽度变化重建、真实流式生成、`enabled: false` 无操作，以及卸载清理。欢迎在 Issue 中附 DSH 版本、其他插件列表和最小复现。
+
+## 参与贡献
+
+欢迎提交 Issue 和 Pull Request。复现步骤、开发约束与测试要求见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全敏感问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要在公开 Issue 中附带凭据或私密会话内容。版本变化记录在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 
