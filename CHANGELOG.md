@@ -18,6 +18,9 @@ versioning; releases before `1.0.0` may still make incompatible adjustments.
   the disabled path.
 - Verified on DSH Desktop `0.3.0-rc.4` with the current
   `dsh-smooth-stream`/`dsh-claude-slider`/`dsh-whale-widget` plugin set.
+- Public AI provenance disclosure: the initial release's code, documentation,
+  tests, commits, and GitHub publication were generated/operated by an AI
+  assistant inside DeepSeek Harness under human direction and authorization.
 
 ### Known limits
 
