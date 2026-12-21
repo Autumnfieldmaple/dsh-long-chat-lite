@@ -7,3 +7,4 @@
         enabled: true
         wakeMarginPx: 800
         quietMs: 700
+        cssInvalidationGate: true
