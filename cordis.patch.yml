@@ -1,0 +1,9 @@
+# dsh-long-chat-lite is opt-in at the profile layer. Its only client-side
+# behaviour is offscreen row dormancy; visible and live rows render unchanged.
+- insert:
+    - id: dsh-long-chat-lite
+      name: dsh-long-chat-lite
+      config:
+        enabled: true
+        wakeMarginPx: 800
+        quietMs: 700
