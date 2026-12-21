@@ -51,7 +51,7 @@
 dsh plugin --profile desktop add github:Autumnfieldmaple/dsh-long-chat-lite
 ```
 
-也可以使用 `--profile web`，或下载本仓库 Releases 中的 `dsh-long-chat-lite-0.1.0.tgz` 后安装本地包。安装或更新后需要**完全退出并重新打开 DSH 桌面端**；当前运行的宿主不会热加载新插件。
+也可以使用 `--profile web`。如需离线安装，在本仓库根目录执行 `npm pack`，把生成的 `dsh-long-chat-lite-0.1.0.tgz` 作为本地包安装即可。安装或更新后需要**完全退出并重新打开 DSH 桌面端**；当前运行的宿主不会热加载新插件。
 
 暂未发布到 npm。安装后默认启用，不需要额外配置；如果刚安装还没重启，先重启一次再说。
 
