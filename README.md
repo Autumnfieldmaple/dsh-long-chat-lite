@@ -7,6 +7,9 @@
 [![Version](https://img.shields.io/badge/version-0.1.0-orange.svg)](package.json)
 [![CI](https://github.com/Autumnfieldmaple/dsh-long-chat-lite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Autumnfieldmaple/dsh-long-chat-lite/actions/workflows/ci.yml)
 
+> [!IMPORTANT]
+> **AI 生成声明**：初始 `v0.1.0` 的代码、文档、测试、Git 提交与 GitHub 发布操作，全部由 **DeepSeek Harness（DSH）会话中的 AI 助手生成并执行**；人类维护者提供需求、目标与发布授权。项目按 MIT “现状”提供，不附带安全性或适用性担保。欢迎人类开发者审查代码、提交 Issue 与 PR；后续人工贡献以对应提交记录和贡献者说明为准。
+
 `dsh-long-chat-lite` 是一个零运行时依赖、无需构建的 DSH 桌面端插件。长会话加载了大量历史、公式和工具卡片后，它会暂停**远离视口、已测量高度、且不属于最新两个回合**的旧消息行的浏览器样式与布局工作；可见消息、正在流式生成的回复和刚结束的回合始终按原样渲染。
 
 - 不接管聊天渲染，不替换公式/工具/思考块。
