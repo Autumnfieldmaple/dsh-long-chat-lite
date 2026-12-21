@@ -1,0 +1,48 @@
+{
+  "name": "dsh-long-chat-lite",
+  "version": "0.1.0",
+  "description": "Conservative offscreen-history governor for long DeepSeek Harness conversations. Keeps visible and live rows untouched.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Autumnfieldmaple/dsh-long-chat-lite.git"
+  },
+  "homepage": "https://github.com/Autumnfieldmaple/dsh-long-chat-lite#readme",
+  "bugs": {
+    "url": "https://github.com/Autumnfieldmaple/dsh-long-chat-lite/issues"
+  },
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "performance",
+    "content-visibility"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}
