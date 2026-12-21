@@ -1,85 +1,153 @@
 # dsh-long-chat-lite
 
-给 **DeepSeek Harness（DSH）桌面端**用的保守型长会话减负插件。它只让**已经真实测量过高度、远离视口且不在最新两个回合**的旧消息行暂停浏览器的样式/布局工作；可见内容、当前回合和刚结束的回合始终按原样渲染。
+> 给 DeepSeek Harness 的长会话减负：让远离视口的旧消息“休眠”，把流畅留给正在看的对话。
 
-零运行时依赖，不需要构建。已在 DSH Desktop `0.3.0-rc.4`、同时启用 `dsh-smooth-stream` 等现有桌面插件的环境中验证。
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![DSH Desktop](https://img.shields.io/badge/DSH%20Desktop-0.3.0--rc.4%20tested-blue.svg)](https://github.com/Autumnfieldmaple/dsh-long-chat-lite)
+[![Version](https://img.shields.io/badge/version-0.1.0-orange.svg)](package.json)
 
-## 为什么需要它
+`dsh-long-chat-lite` 是一个零运行时依赖、无需构建的 DSH 桌面端插件。长会话加载了大量历史、公式和工具卡片后，它会暂停**远离视口、已测量高度、且不属于最新两个回合**的旧消息行的浏览器样式与布局工作；可见消息、正在流式生成的回复和刚结束的回合始终按原样渲染。
 
-在一个实际的长课程会话里，完整加载历史后约有 1,738 个消息行、6.3 万个 DOM 元素、364 个 KaTeX 公式，滚高约 10 万像素。DSH 设置页的一条原生 `:has()` CSS 规则会让输入一个字符时整段历史一起重算样式；实测原生首字输入有 477–580 ms 的卡顿。KaTeX 又把 DOM 放大约一倍，`dsh-smooth-stream` 的逐帧提交会反复触发这类工作。
+- 不接管聊天渲染，不替换公式/工具/思考块。
+- 不改其他插件，也不依赖其他插件的内部实现。
+- 默认启用，但可以在 profile 配置中一键关闭；失败时自动停用优化，不抛错到宿主 UI。
 
-本插件不尝试替换内核设置页，也不改 KaTeX/Markdown 渲染器。它缩小每次样式重算的工作集。
+## 亮点
 
-## 开启后的实测
+- **离屏休眠**：用 `content-visibility: auto` 让旧消息跳过高成本的样式计算和布局；不是删除历史，也不是裁剪上下文。
+- **实测高度缓存**：占位高度来自该消息上一次真实布局，不拍脑袋估值；休眠前后滚动条总高度与滚动位置保持一致。
+- **提前唤醒**：以真实滚动容器为观察根，在约 800 px 外先恢复普通 CSS；滚回旧内容前还有浏览器原生可见性保护兜底。
+- **保护当前内容**：最新两轮不参与休眠，避免打断当前输出、平滑流式渲染、折叠过程或工具状态。
+- **尺寸变化自适应**：字号/字体变量或消息宽度改变时，全部唤醒、重新测量，再只休眠屏幕外的旧行。
+- **插件隔离**：不抢占任何 slot、不 patch JavaScript 原型、不改 React/store；使用独立命名空间，卸载时清理自己的全部痕迹。
+- **零依赖**：客户端 bundle 不导入 React、第三方库或其他插件；只有宿主侧的一个启动配置桥。
 
-以下为隔离的 DSH Web 内核 + Chrome Trace/Performance 测量；数字是相对证据，不是所有机器的绝对耗时。
+## 效果
 
-| 检查 | 结果 |
+在一个真实的长课程会话中完整加载历史后：约 **1,738 个消息行、6.3 万个 DOM 元素、364 个 KaTeX 公式**，滚高约 10 万像素。DSH 内核的 `:has()` 样式规则会让输入一个字符触发整段历史的样式重算。
+
+| 实测项目 | 结果 |
 | --- | --- |
-| 完整历史休眠前后高度 | 开启休眠 **99,059 px**；同任务临时唤醒全部行 **99,059 px**；恢复后不变 |
-| 滚到顶、中间、底部、回顶部 | 每次滚高保持 99,059 px，目标滚动位置漂移 0；所有休眠行都在滚动容器 800 px 缓冲外 |
-| 完整历史首字输入 | 原生基线约 477–580 ms；插件开启后 60–63 ms（3 次测量） |
-| 休眠行分布 | 1,738 个总行中，插件只标记 425 个已测顶层旧行；嵌套过程行不重复标记，最新两个回合为 0 标记 |
-| 公式行恢复 | 最大休眠公式行（26 个 KaTeX、2,814 个元素）滚入缓冲后自动唤醒，公式显示完整；见回归结果 |
-| 字号 15 → 19 px | 自动唤醒所有已跟踪行重测，滚高 119,334 px；临时唤醒比较为 119,335 px（1 px 总高舍入差）；恢复 15 px 后回到 99,059 px |
-| 视口宽 1,408 → 1,000 px | 休眠缓存自动重建；休眠时滚高 100,460 px，与同任务唤醒比较一致；恢复后 99,059 px |
-| 真实流式生成 | 约 6.9 秒、20 个行内公式；仅第 7 轮及更早休眠，第 8/9 轮未休眠。rAF 间隔中位 5 ms、p95 5.1 ms、p99 5.5 ms、最长 105 ms；无 Long Task 上报 |
-| `enabled: false` | 不插入样式、不创建全局 API、没有任何休眠属性；输入框和 111 条历史行保持正常 |
+| 完整历史首字输入延迟 | 原生约 **477–580 ms** → 启用插件后 **60–63 ms** |
+| 休眠前后滚高 | 同为 **99,059 px**；临时唤醒全部行、恢复休眠后都不变 |
+| 顶/中/底往返滚动 | 滚高不变，目标滚动位置漂移 **0**，800 px 缓冲内的休眠行 **0** |
+| 休眠范围 | 1,738 行中只标记已测顶层旧行中的 **425 行**；嵌套行不重复标记，最新两个回合无标记 |
+| 公式旧消息恢复 | 含 26 个 KaTeX、2,814 个 DOM 节点的休眠消息滚入后完整唤醒并正常排版 |
+| 字号变化 | 15→19 px 自动重测；恢复字号后滚高回到 99,059 px |
+| 宽度变化 | 1,408→1,000 px 自动重建高度缓存；恢复后滚高回到 99,059 px |
+| 真实流式生成 | 约 6.9 秒、20 个行内公式；仅第 7 轮及更早休眠，第 8/9 轮未休眠 |
 
-注意：这主要解决**旧历史导致的交互/样式重算退化**。当前可见回复的 KaTeX 首次排版、`dsh-smooth-stream` 自己对最新回复的逐帧提交仍然存在；插件不会改它们，也不会暂停正在输出的内容来伪造流畅度。
+流式生成期间 Chromium rAF 间隔中位 5 ms、p95 5.1 ms、p99 5.5 ms，未记录到 Long Task。以上为隔离 DSH 沙盒中的相对测量，具体耗时因机器和会话内容而异。
 
-## 隔离与安全设计
+> 主要收益是旧历史造成的输入、重算与滚动退化。当前可见回复的 KaTeX 首次排版、`dsh-smooth-stream` 对最新回复的逐帧提交仍保持原样；本插件不靠隐藏正在输出的内容来制造“流畅”。
 
-- **不替换任何 slot 或 React 组件。** 不接管助手/工具/公式渲染，不抢 `conversation.chat.*`，因此不会被 `dsh-smooth-stream` 的 takeover 顶掉，也不会顶掉它。
-- **不依赖第三方插件。** 不引用 `dsh-smooth-stream`、`dsh-claude-slider` 等的类名、内部状态或导出。只读 DSH 核心消息行长期存在的 `data-chat-flow-key`、`data-chat-turn` 以及真实滚动容器。
-- **不 patch 原型、不注入/触发事件、不改 WebSocket/React/store。** 只使用一个独立样式表、一个 IntersectionObserver、一个 ResizeObserver 和两个轻量 DOM 观察器。
-- **只改远离视口的顶层旧行。** 给它加 `data-dsh-long-chat-lite="sleep"` 和本插件自己的 CSS 变量 `--dsh-long-chat-lite-height:<实测 px>`；嵌套行随外层休眠，不单独标记。
-- **高度不是猜的。** 新行先正常参与布局，ResizeObserver 测得真实 border-box 高度；稳定 `quietMs` 后，只有仍在视口缓冲外且不属于最新两个回合的行才休眠。占位值始终是上一次真实高度。
-- **提前唤醒。** IntersectionObserver 以真实滚动容器为 root，向外扩 `wakeMarginPx`，回到缓冲区的行先恢复普通 CSS；浏览器自身对 `content-visibility:auto` 的处理还提供第二层可见性保护。
-- **尺寸/字体失配时重建缓存。** 宽度变化由常驻宽度探针发现；DSH 的真实字号/字体变量变化由 `body` 样式比较发现。只响应 `--dsh-*` 字号/字体、`font-size` 等声明，忽略其他插件的无关变量（例如 `--dcs-*`）和颜色主题噪声。随后全部唤醒、测一次自然高度、再只休眠远离视口的行。
-- **失败关闭。** 浏览器缺少 `content-visibility`、`IntersectionObserver`、`ResizeObserver` 时不启用；初始化/回调异常不会抛到 DSH；没有核心标记时自然成为 no-op。关闭配置时不注入任何东西。
-- **可完整卸载。** 插件释放时会断开所有 observer/listener/timer，移除自己设置的所有属性、变量和样式；不留下全局 API。
+## 安装
 
-## 配置
+要求 DSH Desktop 基于 Chromium，并具有 `IntersectionObserver`、`ResizeObserver`、`content-visibility`。已在 **DSH Desktop 0.3.0-rc.4** 实际验证。
 
-宿主读取 profile 条目的 `config`，验证后以纯数据注入客户端：
-
-```yaml
-- id: dsh-long-chat-lite
-  config:
-    enabled: true          # 总开关；false 完全不启用
-    wakeMarginPx: 800      # 提前唤醒距离；0..5000，默认 800
-    quietMs: 700           # 尺寸最后变化后等待多久才允许休眠；0..10000，默认 700
-    debug: false           # 只在控制台输出少数调试信息
-```
-
-默认值在插件自己的 `cordis.patch.yml`。要关闭可在 `~/.dsh/profiles/<profile>/cordis.patch.yml` 顶层追加同 id 的 config 覆盖，然后重载/重启 DSH。该插件没有新增设置页/按钮，因此不会占用其他插件的 UI 槽位。
-
-## 安装与卸载
-
-从 GitHub 安装到桌面端 profile：
+从 GitHub 安装到 desktop profile：
 
 ```sh
 dsh plugin --profile desktop add github:Autumnfieldmaple/dsh-long-chat-lite
 ```
 
-也可以改用 `web` profile，或从 GitHub Release 下载 `dsh-long-chat-lite-0.1.0.tgz` 后安装本地包。安装/更新后需要重启 DSH 桌面端或对应的宿主进程。
+也可以使用 `--profile web`，或下载本仓库 Releases 中的 `dsh-long-chat-lite-0.1.0.tgz` 后安装本地包。安装或更新后需要**完全退出并重新打开 DSH 桌面端**；当前运行的宿主不会热加载新插件。
 
-卸载：`dsh plugin --profile desktop remove dsh-long-chat-lite`，重启即可。所有运行时效果都随客户端 plugin 卸载消失，不需要清理历史数据。
+暂未发布到 npm。安装后默认启用，不需要额外配置；如果刚安装还没重启，先重启一次再说。
 
-诊断（仅供测试/排查）：控制台执行 `window.__dshLongChatLite.getSnapshot()` 可看到 `tracked / measured / dormant / paused / maxTurn / widthPx`；`.refresh()` 请求一次重扫。该对象为只读观测接口，不控制其他插件。
+卸载：
 
-## 测试
+```sh
+dsh plugin --profile desktop remove dsh-long-chat-lite
+```
+
+重启后生效。插件不改写历史消息，卸载后不需要清理会话或修复数据。
+
+## 配置
+
+插件没有新增设置页或按钮，不占用其他插件的 UI。修改 profile 的 `cordis.patch.yml` 顶层同 id 配置即可：
+
+```yaml
+- id: dsh-long-chat-lite
+  config:
+    enabled: true          # 总开关；false 时完全不启用，不注入任何样式或全局对象
+    wakeMarginPx: 800      # 提前唤醒距离；0..5000
+    quietMs: 700           # 行尺寸最后变化后，稳定多久才允许休眠；0..10000
+    debug: false           # 仅在控制台输出少量调试日志
+```
+
+改变配置后重启 DSH。插件自带的默认值在 [`cordis.patch.yml`](cordis.patch.yml)。
+
+## 与其他插件协作
+
+插件只读取 DSH 核心消息行长期存在的标记：`data-chat-flow-key`、`data-chat-turn`，以及真实的滚动容器。
+
+- **不替换 slot、React 组件或 Markdown/KaTeX 渲染器**：不会与助手/工具/公式渲染器或流式插件抢入口。
+- **不引用第三方插件类名或状态**：不依赖 `dsh-smooth-stream`、`dsh-claude-slider` 等内部实现；它们更新后无需跟着改选择器。
+- **当前环境已验证**：在同时启用 `dsh-smooth-stream`、`dsh-claude-slider`、`dsh-whale-widget` 等现有桌面插件的环境中，完成过长历史滚动、字号/宽度、公式恢复与真实流式回归。
+- **可安全退化**：其他插件改了 DOM 体验、或未来 DSH 改了加载方式时，本插件可能少优化甚至不生效，但不会修改其他插件的数据与组件。
+- **更新提示**：DSH 小版本升级通常无需改动；若升级重写了插件 API、消息行标记或滚动结构，建议重新验证兼容性。插件代码在 `~/.dsh/profiles/` 中，不在应用安装目录；即使需要重装，删除/安装只涉及插件目录和 profile 清单。
+
+## 工作原理
+
+```text
+旧消息行（远离视口、非当前回合）
+    │
+    ├─ IntersectionObserver ─── 滚到 800 px 缓冲内 → 唤醒，恢复正常 CSS
+    │
+    ├─ ResizeObserver ───────── 活跃时记录真实高度
+    │
+    └─ 稳定 quietMs 且仍在缓冲外
+           ↓
+       content-visibility: auto
+       contain-intrinsic-size: auto <上次实测高度>
+           ↓
+       离线内容跳过样式/布局；DOM 与可访问性保留
+```
+
+几条关键约束：
+
+1. **新行先正常测量**，ResizeObserver 得到真实 border-box 高度后，才允许进入休眠。
+2. **休眠占位用真实高度**，并处于本插件自己的 `--dsh-long-chat-lite-height` 属性中，不靠固定猜测值维持滚动条。
+3. **真实滚动容器作 root**，`rootMargin` 才能越过 composer 的裁剪提供提前唤醒距离。
+4. **宽度探针常驻**；`body` 仅对真实排版变量（`--dsh-*` 字号/字体、`font-size` 等）响应，忽略颜色主题和 `--dcs-*` 等无关变量噪声。
+5. **失败关闭**：能力缺失、初始化异常或找不到核心消息行时自动停用，不把错误抛到宿主页面。
+
+运行时只新增一个 `<style>`、一个命名空间属性 `data-dsh-long-chat-lite="sleep"`、该行上的高度 CSS 变量，以及一个只读观测对象。释放时全部移除。
+
+## 兼容性与排查
+
+- **平台**：基于 Chromium 的 DSH Desktop/Web；Safari/Firefox 缺少所需能力时自动停用。
+- **DSH**：目标内核 `0.3.0-rc.4`。未来若核心消息行标记/插件加载 API 改变，可能停止工作或加载；请以对应版本的 README/Release 说明为准。
+- **性能边界**：不减少发给模型的上下文 token，不改变历史分页数量、服务端处理速度或模型输出速度。
+- **当前可见消息很卡怎么办**：若当前回复本身含大量公式，可见消息的 KaTeX 首次排版和逐帧提交仍有成本；插件只处理远离视口的旧行。上游 DSH 的 `:has()` 过宽样式失效仍存在，彻底修复需要收窄内核 CSS。
+- **如何确认已启用**（仅供排查）：重启后在开发者控制台执行：
+
+  ```js
+  window.__dshLongChatLite?.getSnapshot()
+  ```
+
+  正常会看到 `active: true`、`enabled: true`、`tracked > 0`、`dormant >= 0` 等字段；`.refresh()` 可请求重新扫描。若对象不存在，先确认插件已安装且已重启，再检查 DSH 版本兼容性。
+
+## 开发与测试
 
 ```sh
 node --test tests/unit.test.mjs
 ```
 
-单元测试覆盖配置夹取/默认值、宿主与客户端配置一致性、纯数据启动脚本、px 舍入、字体签名只识别真实排版变化、CSS 只作用于自己的休眠标记、嵌套行不重复跟踪、零依赖/不 patch 原型/不引用第三方插件类名。真实浏览器回归另外在隔离 DSH 沙盒中验证了完整历史、滚动、公式恢复、字号/宽度变更、真实流式生成和关闭开关。
+9 项单元测试覆盖默认配置/夹取、宿主和客户端一致性、纯数据启动脚本、高度舍入、只识别真实排版变化、样式作用域、嵌套行跳过，以及零依赖/不 patch 原型/不引用第三方插件内部选择的约束。
 
-## 边界
+仓库结构：
 
-- 主要目标是基于 Chromium 的 DSH Desktop/Web；Safari/Firefox 缺所需 CSS 或行为不同时自动停用。
-- 不改变服务端上下文占用、历史页加载数量或模型输出速度。
-- 不替换原生 CSS，因此 DSH 内核 `:has()` 的过宽失效仍然存在，只是可见/活动节点显著减少；彻底修复仍需上游收窄该规则。
-- 当前回合的 KaTeX 最终化和第三方平滑插件的逐帧提交保持原样；如果可见的当前消息本身已经达到数百毫秒开销，需要内核/对应插件自己优化，不应靠隐藏正在输出的内容掩盖。
+```text
+lib/index.js       宿主入口：验证配置，经 webServer.tapIndex 注入启动配置
+lib/client.js      浏览器端独立 bundle（无 import/require）
+cordis.patch.yml   bundle 默认条目和默认配置
+tests/              Node 内置测试运行器的单元测试
+```
+
+真实浏览器回归另外在隔离 DSH 沙盒中完成，覆盖：完整历史加载、休眠高度不变量、顶/中/底往返滚动、公式旧消息恢复、字号和宽度变化重建、真实流式生成、`enabled: false` 无操作，以及卸载清理。欢迎在 Issue 中附 DSH 版本、其他插件列表和最小复现。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 dsh-long-chat-lite contributors
